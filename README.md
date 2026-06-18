@@ -1,6 +1,6 @@
 # mybaileys 🚀
 
-[![NPM Version](https://img.shields.io/npm/v/@rizzx/baileys.svg?style=flat-square)](https://www.npmjs.com/package/@rizzx/baileys)
+[![NPM Version](https://img.shields.io/npm/v/mybaileys-wa.svg?style=flat-square)](https://www.npmjs.com/package/mybaileys-wa)
 [![Telegram Contact](https://img.shields.io/badge/Telegram-Contact-blue?style=flat-square&logo=telegram)](https://t.me/slxughhter)
 
 An enhanced, stable, and feature-rich WhatsApp Web API library built on top of the robust Baileys framework. This version includes premium built-in helper functions, improved session persistence, automated cryptographic desync recovery, and simplified interactive messages.
@@ -24,7 +24,7 @@ An enhanced, stable, and feature-rich WhatsApp Web API library built on top of t
 Install the library along with its peer dependencies:
 
 ```bash
-npm install @rizzx/baileys jimp sharp link-preview-js qrcode-terminal
+npm install mybaileys-wa jimp sharp link-preview-js qrcode-terminal
 ```
 
 *Note: Ensure you have **FFmpeg** installed on your system path to utilize the automatic media transcoder.*
@@ -36,8 +36,8 @@ npm install @rizzx/baileys jimp sharp link-preview-js qrcode-terminal
 Initialize the socket connection and set up the event handlers:
 
 ```javascript
-const makeWASocket = require('@rizzx/baileys').default;
-const { useMultiFileAuthState } = require('@rizzx/baileys');
+const makeWASocket = require('mybaileys-wa').default;
+const { useMultiFileAuthState } = require('mybaileys-wa');
 
 async function connectToWhatsApp() {
     const { state, saveCreds } = await useMultiFileAuthState('auth_info');
