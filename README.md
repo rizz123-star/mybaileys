@@ -1,203 +1,213 @@
-# WhatsApp Baileys
+# mybaileys 🚀
 
-<p align="center">
-  <img src="https://b.top4top.io/p_3816tx02l1.jpg" alt="Thumbnail" />
-</p>
+[![NPM Version](https://img.shields.io/npm/v/@rizzx/baileys.svg?style=flat-square)](https://www.npmjs.com/package/@rizzx/baileys)
+[![Telegram Contact](https://img.shields.io/badge/Telegram-Contact-blue?style=flat-square&logo=telegram)](https://t.me/slxughhter)
 
-WhatsApp Baileys is an open-source library designed to help developers build automation solutions and integrations with WhatsApp efficiently and directly. Using websocket technology without the need for a browser, this library supports a wide range of features such as message management, chat handling, group administration, as well as interactive messages and action buttons for a more dynamic user experience.
-
-Actively developed and maintained, baileys continuously receives updates to enhance stability and performance. One of the main focuses is to improve the pairing and authentication processes to be more stable and secure. Pairing features can be customized with your own codes, making the process more reliable and less prone to interruptions.
-
-This library is highly suitable for building business bots, chat automation systems, customer service solutions, and various other communication automation applications that require high stability and comprehensive features. With a lightweight and modular design, baileys is easy to integrate into different systems and platforms.
+An enhanced, stable, and feature-rich WhatsApp Web API library built on top of the robust Baileys framework. This version includes premium built-in helper functions, improved session persistence, automated cryptographic desync recovery, and simplified interactive messages.
 
 ---
 
-### Main Features and Advantages
+## Key Features & Advantages
 
-- Supports automatic and custom pairing processes
-- Fixes previous pairing issues that often caused failures or disconnections
-- Supports interactive messages, action buttons, and dynamic menus
-- Efficient automatic session management for reliable operation
-- Compatible with the latest multi-device features from WhatsApp
-- Lightweight, stable, and easy to integrate into various systems
-- Suitable for developing bots, automation, and complete communication solutions
-- Comprehensive documentation and example codes to facilitate development
+*   **Custom Pairing Codes**: Connect using custom pairing codes (e.g. `RIZZXBOT`) instead of random ones.
+*   **Anti-Logout**: Automatic cryptographic desync recovery (`bad mac` error handler) by auto-reuploading prekeys.
+*   **Media Transcoder**: Convert any image/video to stickers, or audio to native voice notes automatically.
+*   **Native Flow Buttons & Lists**: Send copy buttons, sheets, and single/multi-selection lists seamlessly.
+*   **Status/Story Manager**: Read and react to contact statuses automatically or manually.
+*   **Smart Bulk Sender**: Broadcast messages safely with randomized intervals to minimize spam triggers.
+*   **View-Once Recovery**: Easily extract and unwrap view-once media back into standard messages.
+
+---
+
+## Installation
+
+Install the library along with its peer dependencies:
+
+```bash
+npm install @rizzx/baileys jimp sharp link-preview-js qrcode-terminal
+```
+
+*Note: Ensure you have **FFmpeg** installed on your system path to utilize the automatic media transcoder.*
 
 ---
 
 ## Getting Started
 
-Begin by installing the library via your preferred package manager, then follow the provided configuration guide. You can also utilize the ready-made example codes to understand how the features work. Use session storage and interactive messaging features to build complete, stable solutions tailored to your business or project needs.
+Initialize the socket connection and set up the event handlers:
+
+```javascript
+const makeWASocket = require('@rizzx/baileys').default;
+const { useMultiFileAuthState } = require('@rizzx/baileys');
+
+async function connectToWhatsApp() {
+    const { state, saveCreds } = await useMultiFileAuthState('auth_info');
+    
+    const sock = makeWASocket({
+        auth: state,
+        printQRInTerminal: true // Enable QR code in terminal
+    });
+
+    sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('connection.update', (update) => {
+        const { connection, lastDisconnect, qr } = update;
+        if (connection === 'close') {
+            const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== 401;
+            if (shouldReconnect) connectToWhatsApp();
+        } else if (connection === 'open') {
+            console.log('Successfully connected to WhatsApp!');
+        }
+    });
+
+    sock.ev.on('messages.upsert', async (m) => {
+        const msg = m.messages[0];
+        if (!msg.message) return;
+        
+        // Your message handler logic here
+    });
+}
+
+connectToWhatsApp();
+```
 
 ---
 
-## Add Function ( Simple code )
+## Exclusive Helper Methods
 
-### Check ID Channel
-Get ID channel 
+This modification includes native helpers directly available on the `sock` instance:
 
+### 1. Send Media as Webp Sticker
+Automatically converts any local image/video or Buffer into a standard 512x512 webp sticker:
 ```javascript
-await sock.newsletterId(url)
+await sock.sendAsSticker(jid, "./photo.png", { quoted: msg });
 ```
 
-### Check banned number
-You can see the status of blocked numbers here 
-
+### 2. Send Audio as Voice Note
+Converts any audio file/video to the `.opus` format and sends it as a blue-microphone voice note:
 ```javascript
-await sock.checkWhatsApp(target)
+await sock.sendAsVoiceNote(jid, "./audio.mp3");
 ```
 
----
-
-## SendMessage Documentation
-
-### Status Group Message V2
-Send group status with version 2 
-
+### 3. Smart Bulk Sender (Anti-Spam)
+Sends multiple messages sequentially with randomized delay intervals:
 ```javascript
-await sock.sendMessage(target, {
-     groupStatusMessage: {
-          text: "#RIZZX"
-     }
+const bulkMessages = [
+    { jid: "628xxx@s.whatsapp.net", content: { text: "Hello!" } },
+    { jid: "629xxx@s.whatsapp.net", content: { text: "Good morning!" } }
+];
+
+// Sends with a random delay between 3 to 6 seconds per message
+await sock.sendBulk(bulkMessages, [3000, 6000]);
+```
+
+### 4. Auto-Reject Call Handler
+Denies incoming voice/video calls and alerts the caller:
+```javascript
+sock.ev.on('call', async (callEvent) => {
+    const call = callEvent[0];
+    if (call.status === 'offer') {
+        await sock.handleAutoRejectCall(call, "Calls are disabled. Please use text chat only.");
+    }
 });
 ```
 
-### Album Message (Multiple Images)
-Send multiple images in a single album message:
-
+### 5. WhatsApp Status (Story) Reader & Reactor
+Easily read status updates and send status reactions:
 ```javascript
-await sock.sendMessage(target, { 
-    albumMessage: [
-        { image: cihuy, caption: "#RIZZX" },
-        { image: { url: "URL IMAGE" }, caption: "#RIZZX" }
-    ] 
-}, { quoted: m });
+sock.ev.on('messages.upsert', async (m) => {
+    const msg = m.messages[0];
+    if (msg.key.remoteJid === 'status@broadcast') {
+        // Mark status as read
+        await sock.readStatus(msg.key);
+        // Send a ❤️ reaction to the status
+        await sock.reactStatus(msg.key, '❤️');
+    }
+});
 ```
 
-### Event Message
-Create and send WhatsApp event invitations:
-
+### 6. View-Once Media Unwrapper
+Extracts the raw content of view-once messages to save or download them:
 ```javascript
-await sock.sendMessage(target, { 
+const cleanMessage = sock.unwrapViewOnce(msg.message);
+if (cleanMessage.imageMessage) {
+    // Media is now formatted as a regular imageMessage
+    console.log("Extracted view-once image!");
+}
+```
+
+---
+
+## Advanced Message Examples
+
+### 1. Album Message (Multiple Images)
+Send multiple images grouped in a single album container:
+```javascript
+await sock.sendMessage(jid, { 
+    albumMessage: [
+        { image: { url: "https://example.com/image1.jpg" }, caption: "First slide" },
+        { image: { url: "https://example.com/image2.jpg" }, caption: "Second slide" }
+    ] 
+}, { quoted: msg });
+```
+
+### 2. Event Invitation Message
+Create and send WhatsApp event cards:
+```javascript
+await sock.sendMessage(jid, { 
     eventMessage: { 
         isCanceled: false, 
-        name: "#RIZZX", 
-        description: "#RIZZX", 
+        name: "Community Meeting", 
+        description: "Discussing local library projects", 
         location: { 
             degreesLatitude: 0, 
             degreesLongitude: 0, 
-            name: "#RIZZX" 
+            name: "Virtual Hub" 
         }, 
-        joinLink: "https://call.whatsapp.com/video/slxughhter", 
-        startTime: "1763019000", 
-        endTime: "1763026200", 
-        extraGuestsAllowed: false 
+        joinLink: "https://call.whatsapp.com/video/meeting123", 
+        startTime: Math.floor(Date.now() / 1000).toString(), 
+        endTime: Math.floor((Date.now() + 3600000) / 1000).toString(), 
+        extraGuestsAllowed: true 
     } 
-}, { quoted: m });
+}, { quoted: msg });
 ```
 
-### Poll Result Message
-Display poll results with vote counts:
-
+### 3. Interactive Messages with Native Flow
+Send high-conversion interactive templates like selection lists, buttons, and bottom sheets:
 ```javascript
-await sock.sendMessage(target, { 
-    pollResultMessage: { 
-        name: "#RIZZX", 
-        pollVotes: [
-            {
-                optionName: "#RIZZX",
-                optionVoteCount: "112233"
-            },
-            {
-                optionName: "#RIZZX",
-                optionVoteCount: "1"
-            }
-        ] 
-    } 
-}, { quoted: m });
-```
-
-### Simple Interactive Message
-Send basic interactive messages with copy button functionality:
-
-```javascript
-await sock.sendMessage(target, {
-    interactiveMessage: {
-        header: "#RIZZX",
-        title: "#RIZZX",
-        footer: "telegram: @slxughhter ",
-        buttons: [
-            {
-                name: "cta_copy",
-                buttonParamsJson: JSON.stringify({
-                    display_text: "#RIZZX",
-                    id: "123456789",              
-                    copy_code: "ABC123XYZ"
-                })
-            }
-        ]
-    }
-}, { quoted: m });
-```
-
-### Interactive Message with Native Flow
-Send interactive messages with buttons, copy actions, and native flow features:
-
-```javascript
-await sock.sendMessage(target, {    
+await sock.sendMessage(jid, {    
     interactiveMessage: {      
-        header: "#RIZZX",
-        title: "#RIZZX",      
-        footer: "telegram: @slxughhter",      
-        image: { url: "https://example.com/image.jpg" },      
+        header: "Rizzx Bot Menu",
+        title: "Main Directory",      
+        footer: "Please select an option below",      
+        image: { url: "https://example.com/cover.jpg" },      
         nativeFlowMessage: {        
             messageParamsJson: JSON.stringify({          
                 limited_time_offer: {            
-                    text: "idk hummmm?",            
+                    text: "Special Promo",            
                     url: "https://t.me/slxughhter",            
-                    copy_code: "#RIZZX",            
-                    expiration_time: Date.now() * 999          
-                },          
-                bottom_sheet: {            
-                    in_thread_buttons_limit: 2,            
-                    divider_indices: [1, 2, 3, 4, 5, 999],            
-                    list_title: "#RIZZX",            
-                    button_title: "#RIZZX"          
-                },          
-                tap_target_configuration: {            
-                    title: " X ",            
-                    description: "bomboclard",            
-                    canonical_url: "https://t.me/slxughhter",            
-                    domain: "shop.example.com",            
-                    button_index: 0          
-                }        
+                    copy_code: "RIZZX50",            
+                    expiration_time: Date.now() + 86400000          
+                }       
             }),        
             buttons: [          
                 {            
                     name: "single_select",            
                     buttonParamsJson: JSON.stringify({              
-                        has_multiple_buttons: true            
-                    })          
-                },          
-                {            
-                    name: "call_permission_request",            
-                    buttonParamsJson: JSON.stringify({              
-                        has_multiple_buttons: true            
-                    })          
-                },          
-                {            
-                    name: "single_select",            
-                    buttonParamsJson: JSON.stringify({              
-                        title: "#RIZZX",              
+                        title: "Explore Features",              
                         sections: [                
                             {                  
-                                title: "title",                  
-                                highlight_label: "label",                  
+                                title: "Bot Services",                  
+                                highlight_label: "Popular",                  
                                 rows: [                    
                                     {                      
-                                        title: "@slxughhter",                      
-                                        description: "love you",                      
-                                        id: "row_2"                    
+                                        title: "Order Status",                      
+                                        description: "Check progress of your orders",                      
+                                        id: "row_order_status"                    
+                                    },
+                                    {                      
+                                        title: "Customer Care",                      
+                                        description: "Connect with support",                      
+                                        id: "row_support"                    
                                     }                  
                                 ]                
                             }              
@@ -208,186 +218,23 @@ await sock.sendMessage(target, {
                 {            
                     name: "cta_copy",            
                     buttonParamsJson: JSON.stringify({              
-                        display_text: "copy code",              
-                        id: "123456789",              
-                        copy_code: "ABC123XYZ"            
+                        display_text: "Get Invite Code",              
+                        id: "invite_code_btn",              
+                        copy_code: "XYZ123ABC"            
                     })          
                 }        
             ]      
         }    
     }  
-}, { quoted: m });
-```
-
-### Interactive Message with Thumbnail
-Send interactive messages with thumbnail image and copy button:
-
-```javascript
-await sock.sendMessage(target, {
-    interactiveMessage: {
-        header: "#RIZZX",
-        title: "#RIZZX",
-        footer: "telegram: @slxughhter",
-        image: { url: "https://example.com/image.jpg" },
-        buttons: [
-            {
-                name: "cta_copy",
-                buttonParamsJson: JSON.stringify({
-                    display_text: "copy code",
-                    id: "123456789",
-                    copy_code: "ABC123XYZ"
-                })
-            }
-        ]
-    }
-}, { quoted: m });
-```
-
-### Product Message
-Send product catalog messages with buttons and merchant information:
-
-```javascript
-await sock.sendMessage(target, {
-    productMessage: {
-        title: "Produk Contoh",
-        description: "Ini adalah deskripsi produk",
-        thumbnail: { url: "https://example.com/image.jpg" },
-        productId: "PROD001",
-        retailerId: "RETAIL001",
-        url: "https://example.com/product",
-        body: "Detail produk",
-        footer: "Harga spesial",
-        priceAmount1000: 50000,
-        currencyCode: "USD",
-        buttons: [
-            {
-                name: "cta_url",
-                buttonParamsJson: JSON.stringify({
-                    display_text: "Beli Sekarang",
-                    url: "https://example.com/buy"
-                })
-            }
-        ]
-    }
-}, { quoted: m });
-```
-
-### Interactive Message with Document Buffer
-Send interactive messages with document from buffer (file system) - **Note: Documents only support buffer**:
-
-```javascript
-await sock.sendMessage(target, {
-    interactiveMessage: {
-        header: "#RIZZX",
-        title: "#RIZZX",
-        footer: "telegram: @slxughhter",
-        document: fs.readFileSync("./package.json"),
-        mimetype: "application/pdf",
-        fileName: "slxughhter.pdf",
-        jpegThumbnail: fs.readFileSync("./document.jpeg"),
-        contextInfo: {
-            mentionedJid: [target],
-            forwardingScore: 777,
-            isForwarded: false
-        },
-        externalAdReply: {
-            title: "#RIZZX",
-            body: "#RIZZX",
-            mediaType: 3,
-            thumbnailUrl: "https://example.com/image.jpg",
-            mediaUrl: " X ",
-            sourceUrl: "https://t.me/slxughhter",
-            showAdAttribution: true,
-            renderLargerThumbnail: false         
-        },
-        buttons: [
-            {
-                name: "cta_url",
-                buttonParamsJson: JSON.stringify({
-                    display_text: "Telegram",
-                    url: "https://t.me/slxughhter",
-                    merchant_url: "https://t.me/slxughhter"
-                })
-            }
-        ]
-    }
-}, { quoted: m });
-```
-
-### Interactive Message with Document Buffer (Simple)
-Send interactive messages with document from buffer (file system) without contextInfo and externalAdReply - **Note: Documents only support buffer**:
-
-```javascript
-await sock.sendMessage(target, {
-    interactiveMessage: {
-        header: "#RIZZX",
-        title: "#RIZZX",
-        footer: "telegram: @slxughhter",
-        document: fs.readFileSync("./package.json"),
-        mimetype: "application/pdf",
-        fileName: "slxughhter.pdf",
-        jpegThumbnail: fs.readFileSync("./document.jpeg"),
-        buttons: [
-            {
-                name: "cta_url",
-                buttonParamsJson: JSON.stringify({
-                    display_text: "Telegram",
-                    url: "https://t.me/slxughhter",
-                    merchant_url: "https://t.me/slxughhter"
-                })
-            }
-        ]
-    }
-}, { quoted: m });
-```
-
-### Request Payment Message
-Send payment request messages with custom background and sticker:
-
-```javascript
-let quotedType = m.quoted?.mtype || '';
-let quotedContent = JSON.stringify({ [quotedType]: m.quoted }, null, 2);
-
-await sock.sendMessage(target, {
-    requestPaymentMessage: {
-        currency: "IDR",
-        amount: 10000000,
-        from: m.sender,
-        sticker: JSON.parse(quotedContent),
-        background: {
-            id: "100",
-            fileLength: "0",
-            width: 1000,
-            height: 1000,
-            mimetype: "image/webp",
-            placeholderArgb: 0xFF00FFFF,
-            textArgb: 0xFFFFFFFF,     
-            subtextArgb: 0xFFAA00FF   
-        }
-    }
-}, { quoted: m });
+}, { quoted: msg });
 ```
 
 ---
 
-## Why Choose WhatsApp Baileys?
+## Technical Support & Credits
 
-Because this library offers high stability, full features, and an actively improved pairing process. It is ideal for developers aiming to create professional and secure WhatsApp automation solutions. Support for the latest WhatsApp features ensures compatibility with platform updates.
+*   **Builder / Maintainer**: rizzx
+*   **Telegram Support**: [t.me/slxughhter](https://t.me/slxughhter)
+*   **Original Framework**: [WhiskeySockets/Baileys](https://github.com/WhiskeySockets/Baileys)
 
----
-
-### Technical Notes
-
-- Supports custom pairing codes that are stable and secure
-- Fixes previous issues related to pairing and authentication
-- Features interactive messages and action buttons for dynamic menu creation
-- Automatic and efficient session management for long-term stability
-- Compatible with the latest multi-device features from WhatsApp
-- Easy to integrate and customize based on your needs
-- Perfect for developing bots, customer service automation, and other communication applications
-
----
-
-For complete documentation, installation guides, and implementation examples, please visit the official repository and community forums. We continually update and improve this library to meet the needs of developers and users of modern WhatsApp automation solutions.
-
-**Thank you for choosing WhatsApp Baileys as your WhatsApp automation solution!**
+Thank you for choosing **mybaileys** for your WhatsApp automation solutions!
